@@ -71,7 +71,15 @@ class _PublishScreenState extends State<PublishScreen> {
     );
 
     final repo = context.read<AnimalRepository>();
-    await repo.agregarAnimal(animal);
+    try {
+      await repo.agregarAnimal(animal);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo publicar: $e')),
+      );
+      return;
+    }
 
     if (!mounted) return;
     ScaffoldMessenger.of(context)

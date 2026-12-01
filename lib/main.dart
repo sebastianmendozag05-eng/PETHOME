@@ -5,7 +5,7 @@ import 'firebase_options.dart';
 import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'data/animal_repository.dart';
-import 'data/local_animal_repository.dart';
+import 'data/firestore_animal_repository.dart';
 import 'features/favorites/favorites_provider.dart';
 import 'features/auth/auth_provider.dart';
 import 'data/auth_repository.dart';
@@ -21,7 +21,7 @@ class PethomeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MultiProvider(
     providers: [
-      Provider<AnimalRepository>(create: (_) => LocalAnimalRepository()),
+      Provider<AnimalRepository>(create: (_) => FirestoreAnimalRepository()),
       ChangeNotifierProvider(create: (_) => FavoritesProvider()),
       ChangeNotifierProvider(create: (_) => AuthProvider(AuthRepository())),
     ],
