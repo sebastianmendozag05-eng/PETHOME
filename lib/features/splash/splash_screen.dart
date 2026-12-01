@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/routes/app_routes.dart';
+import 'package:provider/provider.dart';
+import '../auth/auth_provider.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
@@ -104,6 +106,11 @@ class SplashScreen extends StatelessWidget {
                       onPressed: () =>
                           Navigator.pushNamed(context, AppRoutes.publish),
                       child: const Text('Publicar un animal'),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          context.read<AuthProvider>().logout(),
+                      child: const Text('Cerrar sesión'),
                     ),
                     const SizedBox(height: 12),
                     Text(
