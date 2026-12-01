@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'data/animal_repository.dart';
 import 'data/local_animal_repository.dart';
 import 'features/favorites/favorites_provider.dart';
 
-void main() => runApp(const PethomeApp());
+Future <void> main() async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const PethomeApp());
+}
 
 class PethomeApp extends StatelessWidget {
   const PethomeApp({super.key});
