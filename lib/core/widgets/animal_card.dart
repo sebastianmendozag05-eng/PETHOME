@@ -28,7 +28,7 @@ class AnimalCard extends StatelessWidget {
               width: 120,
               height: 130,
               child: AnimalImage(
-                ruta: animal.imagen,
+                ruta: animal.foto,
                 alignment: Alignment.topCenter,
                 iconSize: 45,
               ),

@@ -146,7 +146,8 @@ class _PublishScreenState extends State<PublishScreen> {
       tamano: _tamano!,
       origen: _origen!,
       descripcion: _descripcion.text.trim(),
-      imagen: urlFoto,
+      imagen: '',
+      photoUrl: urlFoto,
       contacto: _contacto.text.trim(),
       requisitos: requisitos.isEmpty
           ? ['Compromiso de cuidado responsable']

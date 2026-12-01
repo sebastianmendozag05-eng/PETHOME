@@ -49,7 +49,7 @@ class DetailScreen extends StatelessWidget {
                 height: 320,
                 color: color.primaryContainer,
                 child: AnimalImage(
-                  ruta: animal.imagen,
+                  ruta: animal.foto,
                   fit: BoxFit.contain,
                   iconSize: 90,
                 ),
