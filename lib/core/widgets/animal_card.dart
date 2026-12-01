@@ -56,7 +56,13 @@ class AnimalCard extends StatelessWidget {
               tooltip: 'Favorito',
               color: color.primary,
               icon: Icon(esFav ? Icons.favorite : Icons.favorite_border),
-              onPressed: () => favs.toggle(animal.id),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final mensaje = await favs.toggle(animal.id);
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text(mensaje)));
+              },
             ),
           ],
         ),

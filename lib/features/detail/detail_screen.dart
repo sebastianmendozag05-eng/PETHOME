@@ -29,7 +29,13 @@ class DetailScreen extends StatelessWidget {
                   ? Icons.favorite
                   : Icons.favorite_border,
             ),
-            onPressed: () => favs.toggle(animal.id),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final mensaje = await favs.toggle(animal.id);
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(mensaje)));
+            },
           ),
         ],
       ),
