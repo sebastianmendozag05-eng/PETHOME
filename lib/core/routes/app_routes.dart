@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../features/splash/splash_screen.dart';
+import '../../features/auth/auth_gate.dart';
 import '../../features/catalog/catalog_screen.dart';
 import '../../features/detail/detail_screen.dart';
 import '../../features/favorites/favorites_screen.dart';
@@ -16,7 +16,7 @@ class AppRoutes {
   static const requirements = '/requirements';
 
   static final Map<String, WidgetBuilder> routes = {
-    splash: (_) => const SplashScreen(),
+    splash: (_) => const AuthGate(),
     catalog: (_) => const CatalogScreen(),
     detail: (_) => const DetailScreen(),
     requirements: (_) => const RequirementsScreen(),
