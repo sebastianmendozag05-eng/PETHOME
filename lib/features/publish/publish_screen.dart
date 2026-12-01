@@ -22,6 +22,27 @@ class _PublishScreenState extends State<PublishScreen> {
   final _requisitos = TextEditingController();
 
   String? _especie, _edad, _tamano, _origen;
+  Animal? _editando;
+  bool _iniciado = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_iniciado) return;
+    _iniciado = true;
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is Animal) {
+      _editando = arg;
+      _nombre.text = arg.nombre;
+      _descripcion.text = arg.descripcion;
+      _contacto.text = arg.contacto;
+      _requisitos.text = arg.requisitos.join('\n');
+      _especie = arg.especie;
+      _edad = arg.edad;
+      _tamano = arg.tamano;
+      _origen = arg.origen;
+    }
+  }
 
   @override
   void dispose() {
@@ -55,47 +76,61 @@ class _PublishScreenState extends State<PublishScreen> {
         .where((r) => r.isNotEmpty)
         .toList();
 
+    final editando = _editando;
     final animal = Animal(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: editando?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       nombre: _nombre.text.trim(),
       especie: _especie!,
       edad: _edad!,
       tamano: _tamano!,
       origen: _origen!,
       descripcion: _descripcion.text.trim(),
-      imagen: 'assets/images/placeholder.png', // pedir a Julián
+      imagen: editando?.imagen ?? 'assets/images/placeholder.png',
       contacto: _contacto.text.trim(),
       requisitos: requisitos.isEmpty
           ? ['Compromiso de cuidado responsable']
           : requisitos,
+      ownerId: editando?.ownerId ?? '',
+      photoUrl: editando?.photoUrl ?? '',
+      createdAt: editando?.createdAt,
     );
 
     final repo = context.read<AnimalRepository>();
     try {
-      await repo.agregarAnimal(animal);
+      if (editando != null) {
+        await repo.actualizarAnimal(animal);
+      } else {
+        await repo.agregarAnimal(animal);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo publicar: $e')),
+        SnackBar(content: Text('No se pudo guardar: $e')),
       );
       return;
     }
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Animal publicado')));
-    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          editando != null ? 'Cambios guardados' : 'Animal publicado',
+        ),
+      ),
+    );
+    Navigator.pop(context, animal);
   }
 
   Widget _desplegable({
     required String label,
     required List<String> opciones,
     required ValueChanged<String?> onChanged,
+    String? valorInicial,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: DropdownButtonFormField<String>(
-        initialValue: null,
+        initialValue: valorInicial,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
@@ -111,8 +146,11 @@ class _PublishScreenState extends State<PublishScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final esEdicion = _editando != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Publicar animal')),
+      appBar: AppBar(
+        title: Text(esEdicion ? 'Editar animal' : 'Publicar animal'),
+      ),
       body: ContentWidth(
         child: Form(
           key: _formKey,
@@ -127,21 +165,25 @@ class _PublishScreenState extends State<PublishScreen> {
               _desplegable(
                 label: 'Especie',
                 opciones: const ['perro', 'gato'],
+                valorInicial: _especie,
                 onChanged: (v) => _especie = v,
               ),
               _desplegable(
                 label: 'Edad',
                 opciones: const ['cría', 'joven', 'adulto'],
+                valorInicial: _edad,
                 onChanged: (v) => _edad = v,
               ),
               _desplegable(
                 label: 'Tamaño',
                 opciones: const ['pequeño', 'mediano', 'grande'],
+                valorInicial: _tamano,
                 onChanged: (v) => _tamano = v,
               ),
               _desplegable(
                 label: 'Origen',
                 opciones: const ['particular', 'albergue'],
+                valorInicial: _origen,
                 onChanged: (v) => _origen = v,
               ),
               CustomTextField(
@@ -162,7 +204,10 @@ class _PublishScreenState extends State<PublishScreen> {
                 controller: _requisitos,
                 maxLines: 3,
               ),
-              FilledButton(onPressed: _enviar, child: const Text('Publicar')),
+              FilledButton(
+                onPressed: _enviar,
+                child: Text(esEdicion ? 'Guardar cambios' : 'Publicar'),
+              ),
             ],
           ),
         ),
