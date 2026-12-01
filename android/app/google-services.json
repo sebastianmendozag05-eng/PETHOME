@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "319248573864",
+    "project_id": "pethome-9ed3e",
+    "storage_bucket": "pethome-9ed3e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:319248573864:android:89e16448cb2e6d776b699d",
+        "android_client_info": {
+          "package_name": "com.example.pethome"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBkOgdLtqM0f0vJnud4zVwbRBabcSJGTD0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
