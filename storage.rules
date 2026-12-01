@@ -1,0 +1,17 @@
+rules_version = '2';
+
+// Reglas de Firebase Storage para las fotos de mascotas.
+// Cualquiera con sesión puede ver las fotos; solo el dueño de la carpeta
+// puede subir o borrar, y solo imágenes de hasta 5 MB.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /mascotas/{uid}/{archivo} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

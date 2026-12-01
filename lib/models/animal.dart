@@ -6,7 +6,8 @@ class Animal {
   final String tamano; // 'pequeño' | 'mediano' | 'grande'
   final String origen; // 'particular' | 'albergue'
   final String descripcion;
-  final String imagen; // ruta en assets/images/
+  // Ruta en assets/images/ (ejemplos) o URL de Firebase Storage (publicados).
+  final String imagen;
   final String contacto;
   final List<String> requisitos;
 

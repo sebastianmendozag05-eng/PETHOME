@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/animal_image.dart';
 import '../../core/widgets/content_width.dart';
 
 import 'package:provider/provider.dart';
@@ -41,11 +42,10 @@ class DetailScreen extends StatelessWidget {
               child: Container(
                 height: 320,
                 color: color.primaryContainer,
-                child: Image.asset(
-                  animal.imagen,
+                child: AnimalImage(
+                  ruta: animal.imagen,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) =>
-                      Icon(Icons.pets, size: 90, color: color.primary),
+                  iconSize: 90,
                 ),
               ),
             ),
