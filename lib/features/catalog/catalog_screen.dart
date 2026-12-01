@@ -16,14 +16,14 @@ class CatalogScreen extends StatefulWidget {
 }
 
 class _CatalogScreenState extends State<CatalogScreen> {
-  late Future<List<Animal>> animales;
+  late Stream<List<Animal>> animales;
   String busqueda = '';
   final Map<String, String> filtros = {};
 
   @override
   void initState() {
     super.initState();
-    animales = context.read<AnimalRepository>().obtenerAnimales();
+    animales = context.read<AnimalRepository>().observarAnimales();
   }
 
   List<Animal> filtrar(List<Animal> lista) {
@@ -70,19 +70,13 @@ class _CatalogScreenState extends State<CatalogScreen> {
           IconButton(
             tooltip: 'Publicar',
             icon: const Icon(Icons.add_circle_outline),
-            onPressed: () async {
-              await Navigator.pushNamed(context, AppRoutes.publish);
-              if (!mounted) return;
-              setState(() {
-                animales = context.read<AnimalRepository>().obtenerAnimales();
-              });
-            },
+            onPressed: () => Navigator.pushNamed(context, AppRoutes.publish),
           ),
         ],
       ),
       body: ContentWidth(
-        child: FutureBuilder<List<Animal>>(
-          future: animales,
+        child: StreamBuilder<List<Animal>>(
+          stream: animales,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return const Center(child: Text('Error al cargar mascotas'));
