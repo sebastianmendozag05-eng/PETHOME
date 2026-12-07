@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../core/widgets/animal_image.dart';
 import '../../core/widgets/content_width.dart';
 import '../../data/animal_repository.dart';
+import '../../data/photo_storage_service.dart';
 import '../../models/animal.dart';
 import '../auth/auth_provider.dart';
 import '../favorites/favorites_provider.dart';
@@ -52,6 +54,10 @@ class _DetailScreenState extends State<DetailScreen> {
 
     try {
       await context.read<AnimalRepository>().eliminarAnimal(animal.id);
+      // La foto en Storage ya no la usa nadie; si falla no bloquea.
+      await PhotoStorageService()
+          .eliminarFoto(animal.photoUrl)
+          .catchError((_) {});
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -65,22 +71,6 @@ class _DetailScreenState extends State<DetailScreen> {
       const SnackBar(content: Text('Publicación eliminada')),
     );
     Navigator.pop(context);
-  }
-
-  Widget _foto(Animal animal, ColorScheme color) {
-    final icono = Icon(Icons.pets, size: 90, color: color.primary);
-    if (animal.photoUrl.isNotEmpty) {
-      return Image.network(
-        animal.photoUrl,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => icono,
-      );
-    }
-    return Image.asset(
-      animal.imagen,
-      fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => icono,
-    );
   }
 
   @override
@@ -104,7 +94,13 @@ class _DetailScreenState extends State<DetailScreen> {
                   ? Icons.favorite
                   : Icons.favorite_border,
             ),
-            onPressed: () => favs.toggle(animal.id),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final mensaje = await favs.toggle(animal.id);
+              messenger
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(mensaje)));
+            },
           ),
           if (esDueno)
             IconButton(
@@ -129,7 +125,11 @@ class _DetailScreenState extends State<DetailScreen> {
               child: Container(
                 height: 320,
                 color: color.primaryContainer,
-                child: _foto(animal, color),
+                child: AnimalImage(
+                  ruta: animal.foto,
+                  fit: BoxFit.contain,
+                  iconSize: 90,
+                ),
               ),
             ),
             const SizedBox(height: 20),

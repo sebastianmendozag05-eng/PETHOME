@@ -29,6 +29,9 @@ class Animal {
     this.createdAt,
   });
 
+  /// Foto a mostrar: la de Storage si existe, si no la de assets.
+  String get foto => photoUrl.isNotEmpty ? photoUrl : imagen;
+
   factory Animal.fromJson(Map<String, dynamic> json) => Animal.fromMap(json);
 
   // Sirve para el JSON local y para los documentos de Firestore.

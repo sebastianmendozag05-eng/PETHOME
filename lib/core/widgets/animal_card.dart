@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../features/favorites/favorites_provider.dart';
 import '../../models/animal.dart';
+import 'animal_image.dart';
 
 class AnimalCard extends StatelessWidget {
   final Animal animal;
@@ -26,14 +27,10 @@ class AnimalCard extends StatelessWidget {
             SizedBox(
               width: 120,
               height: 130,
-              child: Image.asset(
-                animal.imagen,
-                fit: BoxFit.cover,
+              child: AnimalImage(
+                ruta: animal.foto,
                 alignment: Alignment.topCenter,
-                errorBuilder: (_, _, _) => Container(
-                  color: color.primaryContainer,
-                  child: Icon(Icons.pets, size: 45, color: color.primary),
-                ),
+                iconSize: 45,
               ),
             ),
             Expanded(
@@ -59,7 +56,13 @@ class AnimalCard extends StatelessWidget {
               tooltip: 'Favorito',
               color: color.primary,
               icon: Icon(esFav ? Icons.favorite : Icons.favorite_border),
-              onPressed: () => favs.toggle(animal.id),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final mensaje = await favs.toggle(animal.id);
+                messenger
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text(mensaje)));
+              },
             ),
           ],
         ),
