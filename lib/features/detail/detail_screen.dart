@@ -1,22 +1,87 @@
 import 'package:flutter/material.dart';
-
-import '../../core/widgets/animal_image.dart';
-import '../../core/widgets/content_width.dart';
-
 import 'package:provider/provider.dart';
 
+import '../../core/routes/app_routes.dart';
+import '../../core/widgets/animal_image.dart';
+import '../../core/widgets/content_width.dart';
+import '../../data/animal_repository.dart';
+import '../../data/photo_storage_service.dart';
 import '../../models/animal.dart';
+import '../auth/auth_provider.dart';
 import '../favorites/favorites_provider.dart';
 
-class DetailScreen extends StatelessWidget {
+class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key});
 
   @override
+  State<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends State<DetailScreen> {
+  Animal? _animal;
+
+  Future<void> _editar(Animal animal) async {
+    final editado = await Navigator.pushNamed(
+      context,
+      AppRoutes.publish,
+      arguments: animal,
+    );
+    if (editado is Animal && mounted) setState(() => _animal = editado);
+  }
+
+  Future<void> _eliminar(Animal animal) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar publicación'),
+        content: Text(
+          '¿Seguro que quieres eliminar a ${animal.nombre}? '
+          'Esta acción no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
+
+    try {
+      await context.read<AnimalRepository>().eliminarAnimal(animal.id);
+      // La foto en Storage ya no la usa nadie; si falla no bloquea.
+      await PhotoStorageService()
+          .eliminarFoto(animal.photoUrl)
+          .catchError((_) {});
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo eliminar: $e')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Publicación eliminada')),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final animal = ModalRoute.of(context)!.settings.arguments as Animal;
+    final animal =
+        _animal ?? ModalRoute.of(context)!.settings.arguments as Animal;
 
     final color = Theme.of(context).colorScheme;
     final favs = context.watch<FavoritesProvider>();
+    final uid = context.watch<AuthProvider>().user?.uid;
+    final esDueno = uid != null && animal.ownerId == uid;
 
     return Scaffold(
       appBar: AppBar(
@@ -37,6 +102,18 @@ class DetailScreen extends StatelessWidget {
                 ..showSnackBar(SnackBar(content: Text(mensaje)));
             },
           ),
+          if (esDueno)
+            IconButton(
+              tooltip: 'Editar',
+              icon: const Icon(Icons.edit),
+              onPressed: () => _editar(animal),
+            ),
+          if (esDueno)
+            IconButton(
+              tooltip: 'Eliminar',
+              icon: const Icon(Icons.delete),
+              onPressed: () => _eliminar(animal),
+            ),
         ],
       ),
       body: ContentWidth(

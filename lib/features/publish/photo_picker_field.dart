@@ -3,9 +3,14 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/widgets/animal_image.dart';
+
 /// Recuadro para elegir la foto de la mascota y ver la vista previa.
 class PhotoPickerField extends StatelessWidget {
   final Uint8List? vistaPrevia;
+
+  /// Foto ya guardada (al editar). Se muestra si no hay [vistaPrevia].
+  final String fotoActual;
   final String? error;
   final bool habilitado;
   final ValueChanged<ImageSource> alElegir;
@@ -14,6 +19,7 @@ class PhotoPickerField extends StatelessWidget {
   const PhotoPickerField({
     super.key,
     required this.vistaPrevia,
+    this.fotoActual = '',
     required this.alElegir,
     required this.alQuitar,
     this.error,
@@ -24,6 +30,7 @@ class PhotoPickerField extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme;
     final borde = error == null ? color.outline : color.error;
+    final hayFoto = vistaPrevia != null || fotoActual.isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -43,7 +50,7 @@ class PhotoPickerField extends StatelessWidget {
               border: Border.all(color: borde),
             ),
             clipBehavior: Clip.antiAlias,
-            child: vistaPrevia == null
+            child: !hayFoto
                 ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -61,7 +68,10 @@ class PhotoPickerField extends StatelessWidget {
                 : Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.memory(vistaPrevia!, fit: BoxFit.cover),
+                      if (vistaPrevia != null)
+                        Image.memory(vistaPrevia!, fit: BoxFit.cover)
+                      else
+                        AnimalImage(ruta: fotoActual, iconSize: 48),
                       Positioned(
                         top: 8,
                         right: 8,

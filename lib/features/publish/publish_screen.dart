@@ -29,9 +29,32 @@ class _PublishScreenState extends State<PublishScreen> {
   final _requisitos = TextEditingController();
 
   String? _especie, _edad, _tamano, _origen;
+  Animal? _editando;
+  bool _iniciado = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_iniciado) return;
+    _iniciado = true;
+    final arg = ModalRoute.of(context)?.settings.arguments;
+    if (arg is Animal) {
+      _editando = arg;
+      _nombre.text = arg.nombre;
+      _descripcion.text = arg.descripcion;
+      _contacto.text = arg.contacto;
+      _requisitos.text = arg.requisitos.join('\n');
+      _especie = arg.especie;
+      _edad = arg.edad;
+      _tamano = arg.tamano;
+      _origen = arg.origen;
+      _fotoActual = arg.foto;
+    }
+  }
 
   final _fotos = PhotoStorageService();
   XFile? _foto;
+  String _fotoActual = ''; // foto guardada del animal que se edita
   Uint8List? _vistaPrevia;
   String? _errorFoto;
   bool _guardando = false;
@@ -83,11 +106,14 @@ class _PublishScreenState extends State<PublishScreen> {
       ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
-  /// Valida, sube la foto a Storage y guarda la publicación en Firestore.
+  bool get _tieneFoto => _foto != null || _fotoActual.isNotEmpty;
+
+  /// Valida, sube la foto a Storage (si se eligió una nueva) y guarda la
+  /// publicación en Firestore. Sirve para publicar y para editar.
   Future<void> _enviar() async {
     final formularioValido = _formKey.currentState!.validate();
-    setState(() => _errorFoto = _foto == null ? 'Agrega una foto' : null);
-    if (!formularioValido || _foto == null) return;
+    setState(() => _errorFoto = _tieneFoto ? null : 'Agrega una foto');
+    if (!formularioValido || !_tieneFoto) return;
 
     final usuario = FirebaseAuth.instance.currentUser;
     if (usuario == null) {
@@ -96,21 +122,30 @@ class _PublishScreenState extends State<PublishScreen> {
     }
 
     final repo = context.read<AnimalRepository>();
+    final editando = _editando;
     setState(() {
       _guardando = true;
       _progreso = 0;
     });
 
-    String? urlFoto;
+    String? urlNueva;
+    late final Animal animal;
     try {
-      urlFoto = await _fotos.subirFoto(
-        _foto!,
-        propietarioId: usuario.uid,
-        alProgresar: (p) {
-          if (mounted) setState(() => _progreso = p);
-        },
-      );
-      await repo.agregarAnimal(_crearAnimal(urlFoto));
+      if (_foto != null) {
+        urlNueva = await _fotos.subirFoto(
+          _foto!,
+          propietarioId: usuario.uid,
+          alProgresar: (p) {
+            if (mounted) setState(() => _progreso = p);
+          },
+        );
+      }
+      animal = _crearAnimal(urlNueva);
+      if (editando != null) {
+        await repo.actualizarAnimal(animal);
+      } else {
+        await repo.agregarAnimal(animal);
+      }
     } on PhotoStorageException catch (e) {
       _avisar(e.mensaje);
       if (mounted) setState(() => _guardando = false);
@@ -118,40 +153,51 @@ class _PublishScreenState extends State<PublishScreen> {
     } catch (_) {
       // La foto ya se subió pero la publicación no: se borra para no
       // dejar archivos huérfanos en Storage.
-      if (urlFoto != null) {
-        await _fotos.eliminarFoto(urlFoto).catchError((_) {});
+      if (urlNueva != null) {
+        await _fotos.eliminarFoto(urlNueva).catchError((_) {});
       }
-      _avisar('No se pudo publicar. Revisa tu conexión e intenta de nuevo.');
+      _avisar('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
       if (mounted) setState(() => _guardando = false);
       return;
     }
 
+    // Al cambiar la foto de una publicación, la anterior ya no se usa.
+    if (editando != null &&
+        urlNueva != null &&
+        editando.photoUrl.isNotEmpty) {
+      await _fotos.eliminarFoto(editando.photoUrl).catchError((_) {});
+    }
+
     if (!mounted) return;
-    _avisar('Animal publicado');
-    Navigator.pop(context);
+    _avisar(editando != null ? 'Cambios guardados' : 'Animal publicado');
+    Navigator.pop(context, animal);
   }
 
-  Animal _crearAnimal(String urlFoto) {
+  /// [urlNueva] es la foto recién subida; si es null se conserva la actual.
+  Animal _crearAnimal(String? urlNueva) {
     final requisitos = _requisitos.text
         .split('\n')
         .map((r) => r.trim())
         .where((r) => r.isNotEmpty)
         .toList();
 
+    final editando = _editando;
     return Animal(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: editando?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       nombre: _nombre.text.trim(),
       especie: _especie!,
       edad: _edad!,
       tamano: _tamano!,
       origen: _origen!,
       descripcion: _descripcion.text.trim(),
-      imagen: '',
-      photoUrl: urlFoto,
+      imagen: urlNueva != null ? '' : (editando?.imagen ?? ''),
+      photoUrl: urlNueva ?? (editando?.photoUrl ?? ''),
       contacto: _contacto.text.trim(),
       requisitos: requisitos.isEmpty
           ? ['Compromiso de cuidado responsable']
           : requisitos,
+      ownerId: editando?.ownerId ?? '',
+      createdAt: editando?.createdAt,
     );
   }
 
@@ -159,11 +205,12 @@ class _PublishScreenState extends State<PublishScreen> {
     required String label,
     required List<String> opciones,
     required ValueChanged<String?> onChanged,
+    String? valorInicial,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: DropdownButtonFormField<String>(
-        initialValue: null,
+        initialValue: valorInicial,
         decoration: InputDecoration(
           labelText: label,
           border: const OutlineInputBorder(),
@@ -179,11 +226,14 @@ class _PublishScreenState extends State<PublishScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Mientras se publica no se puede salir, para no dejar la subida a medias.
+    final esEdicion = _editando != null;
+    // Mientras se guarda no se puede salir, para no dejar la subida a medias.
     return PopScope(
       canPop: !_guardando,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Publicar animal')),
+        appBar: AppBar(
+          title: Text(esEdicion ? 'Editar animal' : 'Publicar animal'),
+        ),
         body: ContentWidth(
           child: Form(
             key: _formKey,
@@ -192,12 +242,14 @@ class _PublishScreenState extends State<PublishScreen> {
               children: [
                 PhotoPickerField(
                   vistaPrevia: _vistaPrevia,
+                  fotoActual: _fotoActual,
                   error: _errorFoto,
                   habilitado: !_guardando,
                   alElegir: _elegirFoto,
                   alQuitar: () => setState(() {
                     _foto = null;
                     _vistaPrevia = null;
+                    _fotoActual = '';
                   }),
                 ),
                 CustomTextField(
@@ -208,21 +260,25 @@ class _PublishScreenState extends State<PublishScreen> {
                 _desplegable(
                   label: 'Especie',
                   opciones: const ['perro', 'gato'],
+                  valorInicial: _especie,
                   onChanged: (v) => _especie = v,
                 ),
                 _desplegable(
                   label: 'Edad',
                   opciones: const ['cría', 'joven', 'adulto'],
+                  valorInicial: _edad,
                   onChanged: (v) => _edad = v,
                 ),
                 _desplegable(
                   label: 'Tamaño',
                   opciones: const ['pequeño', 'mediano', 'grande'],
+                  valorInicial: _tamano,
                   onChanged: (v) => _tamano = v,
                 ),
                 _desplegable(
                   label: 'Origen',
                   opciones: const ['particular', 'albergue'],
+                  valorInicial: _origen,
                   onChanged: (v) => _origen = v,
                 ),
                 CustomTextField(
@@ -245,11 +301,11 @@ class _PublishScreenState extends State<PublishScreen> {
                 ),
                 if (_guardando) ...[
                   LinearProgressIndicator(
-                    value: _progreso < 1 ? _progreso : null,
+                    value: _foto != null && _progreso < 1 ? _progreso : null,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _progreso < 1
+                    _foto != null && _progreso < 1
                         ? 'Subiendo foto… ${(_progreso * 100).round()} %'
                         : 'Guardando publicación…',
                     textAlign: TextAlign.center,
@@ -258,7 +314,11 @@ class _PublishScreenState extends State<PublishScreen> {
                 ],
                 FilledButton(
                   onPressed: _guardando ? null : _enviar,
-                  child: Text(_guardando ? 'Publicando…' : 'Publicar'),
+                  child: Text(
+                    _guardando
+                        ? 'Guardando…'
+                        : (esEdicion ? 'Guardar cambios' : 'Publicar'),
+                  ),
                 ),
               ],
             ),
