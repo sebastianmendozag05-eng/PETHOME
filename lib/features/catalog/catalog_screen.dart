@@ -78,13 +78,45 @@ class _CatalogScreenState extends State<CatalogScreen> {
         child: StreamBuilder<List<Animal>>(
           stream: animales,
           builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const Center(child: Text('Error al cargar mascotas'));
-            }
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 60),
+                  const SizedBox(height: 16),
+                  const Text('No se pudieron cargar las mascotas'),
+                  const SizedBox(height: 8),
+                  const Text('Comprueba tu conexión a internet'),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        animales = context
+                            .read<AnimalRepository>()
+                            .observarAnimales();
+                      });
+                    },
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+            );
+          }
 
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
+          if (!snapshot.hasData) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Cargando mascotas...'),
+                ],
+              ),
+            );
+          }
 
             final lista = filtrar(snapshot.data!);
 
@@ -105,11 +137,34 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 ),
                 Expanded(
                   child: lista.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No encontramos mascotas con esos filtros',
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            snapshot.data!.isEmpty
+                                ? Icons.pets
+                                : Icons.search_off,
+                            size: 64,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
-                        )
+                          const SizedBox(height: 16),
+                          Text(
+                            snapshot.data!.isEmpty
+                                ? 'Aún no hay mascotas publicadas'
+                                : 'No encontramos mascotas',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            snapshot.data!.isEmpty
+                                ? 'Las mascotas publicadas aparecerán aquí'
+                                : 'Prueba con otro nombre o cambia los filtros',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    )
                       : ListView.builder(
                           itemCount: lista.length,
                           itemBuilder: (context, index) {

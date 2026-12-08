@@ -17,17 +17,25 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   Animal? _animal;
+  bool _eliminando = false;
 
   Future<void> _editar(Animal animal) async {
+    if (_eliminando) return;
+
     final editado = await Navigator.pushNamed(
       context,
       AppRoutes.publish,
       arguments: animal,
     );
-    if (editado is Animal && mounted) setState(() => _animal = editado);
+
+    if (editado is Animal && mounted) {
+      setState(() => _animal = editado);
+    }
   }
 
   Future<void> _eliminar(Animal animal) async {
+    if (_eliminando) return;
+
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -48,34 +56,64 @@ class _DetailScreenState extends State<DetailScreen> {
         ],
       ),
     );
-    if (confirmar != true || !mounted) return;
+
+    if (confirmar != true || !mounted || _eliminando) return;
+
+    setState(() => _eliminando = true);
 
     try {
       await context.read<AnimalRepository>().eliminarAnimal(animal.id);
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo eliminar: $e')),
+        const SnackBar(
+          content: Text(
+            'No se pudo eliminar la publicación. Intenta nuevamente.',
+          ),
+        ),
       );
+
       return;
+    } finally {
+      if (mounted) {
+        setState(() => _eliminando = false);
+      }
     }
 
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Publicación eliminada')),
+      const SnackBar(
+        content: Text('Publicación eliminada'),
+      ),
     );
+
     Navigator.pop(context);
   }
 
   Widget _foto(Animal animal, ColorScheme color) {
-    final icono = Icon(Icons.pets, size: 90, color: color.primary);
+    final icono = Icon(
+      Icons.pets,
+      size: 90,
+      color: color.primary,
+    );
+
     if (animal.photoUrl.isNotEmpty) {
       return Image.network(
         animal.photoUrl,
         fit: BoxFit.contain,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+
+          return const Center(
+            child: CircularProgressIndicator(),
+          );
+        },
         errorBuilder: (_, _, _) => icono,
       );
     }
+
     return Image.asset(
       animal.imagen,
       fit: BoxFit.contain,
@@ -85,87 +123,157 @@ class _DetailScreenState extends State<DetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final animal =
-        _animal ?? ModalRoute.of(context)!.settings.arguments as Animal;
+    final argumentos = ModalRoute.of(context)?.settings.arguments;
+    final datos = _animal ?? argumentos;
 
+    if (datos is! Animal) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Detalle de mascota'),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 64,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'No se pudo cargar la información de la mascota',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: () => Navigator.pushReplacementNamed(
+                    context,
+                    '/catalog',
+                  ),
+                  icon: const Icon(Icons.pets),
+                  label: const Text('Volver al catálogo'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final animal = datos;
     final color = Theme.of(context).colorScheme;
     final favs = context.watch<FavoritesProvider>();
     final uid = context.watch<AuthProvider>().user?.uid;
     final esDueno = uid != null && animal.ownerId == uid;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(animal.nombre),
-        actions: [
-          IconButton(
-            tooltip: 'Favorito',
-            icon: Icon(
-              favs.isFavorite(animal.id)
-                  ? Icons.favorite
-                  : Icons.favorite_border,
-            ),
-            onPressed: () => favs.toggle(animal.id),
-          ),
-          if (esDueno)
+    return PopScope(
+      canPop: !_eliminando,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(animal.nombre),
+          actions: [
             IconButton(
-              tooltip: 'Editar',
-              icon: const Icon(Icons.edit),
-              onPressed: () => _editar(animal),
-            ),
-          if (esDueno)
-            IconButton(
-              tooltip: 'Eliminar',
-              icon: const Icon(Icons.delete),
-              onPressed: () => _eliminar(animal),
-            ),
-        ],
-      ),
-      body: ContentWidth(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Container(
-                height: 320,
-                color: color.primaryContainer,
-                child: _foto(animal, color),
+              tooltip: 'Favorito',
+              icon: Icon(
+                favs.isFavorite(animal.id)
+                    ? Icons.favorite
+                    : Icons.favorite_border,
               ),
+              onPressed: _eliminando
+                  ? null
+                  : () => favs.toggle(animal.id),
             ),
-            const SizedBox(height: 20),
-            Text(
-              animal.nombre,
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 12),
-            Text('Especie: ${animal.especie}'),
-            Text('Edad: ${animal.edad}'),
-            Text('Tamaño: ${animal.tamano}'),
-            Text('Origen: ${animal.origen}'),
-            const SizedBox(height: 20),
-            const Text(
-              'Sobre esta mascota',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            Text(animal.descripcion),
-            const SizedBox(height: 20),
-            const Text(
-              'Requisitos para adoptar',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            ...animal.requisitos.map(
-              (requisito) => ListTile(
-                leading: const Icon(Icons.check_circle_outline),
-                title: Text(requisito),
+            if (esDueno)
+              IconButton(
+                tooltip: 'Editar',
+                icon: const Icon(Icons.edit),
+                onPressed: _eliminando
+                    ? null
+                    : () => _editar(animal),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Contacto: ${animal.contacto}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            if (esDueno)
+              IconButton(
+                tooltip: 'Eliminar',
+                icon: const Icon(Icons.delete),
+                onPressed: _eliminando
+                    ? null
+                    : () => _eliminar(animal),
+              ),
           ],
         ),
+        body: _eliminando
+            ? const Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Eliminando publicación...'),
+                  ],
+                ),
+              )
+            : ContentWidth(
+                child: ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        height: 320,
+                        color: color.primaryContainer,
+                        child: _foto(animal, color),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      animal.nombre,
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    Text('Especie: ${animal.especie}'),
+                    Text('Edad: ${animal.edad}'),
+                    Text('Tamaño: ${animal.tamano}'),
+                    Text('Origen: ${animal.origen}'),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Sobre esta mascota',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(animal.descripcion),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Requisitos para adoptar',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    ...animal.requisitos.map(
+                      (requisito) => ListTile(
+                        leading: const Icon(
+                          Icons.check_circle_outline,
+                        ),
+                        title: Text(requisito),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Contacto: ${animal.contacto}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium,
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }

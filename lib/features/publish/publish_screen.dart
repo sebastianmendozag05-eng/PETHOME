@@ -24,6 +24,7 @@ class _PublishScreenState extends State<PublishScreen> {
   String? _especie, _edad, _tamano, _origen;
   Animal? _editando;
   bool _iniciado = false;
+  bool _guardando = false;
 
   @override
   void didChangeDependencies() {
@@ -68,58 +69,72 @@ class _PublishScreenState extends State<PublishScreen> {
   }
 
   Future<void> _enviar() async {
-    if (!_formKey.currentState!.validate()) return;
+  if (_guardando) return;
+  if (!_formKey.currentState!.validate()) return;
 
-    final requisitos = _requisitos.text
-        .split('\n')
-        .map((r) => r.trim())
-        .where((r) => r.isNotEmpty)
-        .toList();
+  final requisitos = _requisitos.text
+      .split('\n')
+      .map((r) => r.trim())
+      .where((r) => r.isNotEmpty)
+      .toList();
 
-    final editando = _editando;
-    final animal = Animal(
-      id: editando?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      nombre: _nombre.text.trim(),
-      especie: _especie!,
-      edad: _edad!,
-      tamano: _tamano!,
-      origen: _origen!,
-      descripcion: _descripcion.text.trim(),
-      imagen: editando?.imagen ?? 'assets/images/placeholder.png',
-      contacto: _contacto.text.trim(),
-      requisitos: requisitos.isEmpty
-          ? ['Compromiso de cuidado responsable']
-          : requisitos,
-      ownerId: editando?.ownerId ?? '',
-      photoUrl: editando?.photoUrl ?? '',
-      createdAt: editando?.createdAt,
-    );
+  final editando = _editando;
+  final animal = Animal(
+    id: editando?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+    nombre: _nombre.text.trim(),
+    especie: _especie!,
+    edad: _edad!,
+    tamano: _tamano!,
+    origen: _origen!,
+    descripcion: _descripcion.text.trim(),
+    imagen: editando?.imagen ?? 'assets/images/placeholder.png',
+    contacto: _contacto.text.trim(),
+    requisitos: requisitos.isEmpty
+        ? ['Compromiso de cuidado responsable']
+        : requisitos,
+    ownerId: editando?.ownerId ?? '',
+    photoUrl: editando?.photoUrl ?? '',
+    createdAt: editando?.createdAt,
+  );
 
-    final repo = context.read<AnimalRepository>();
-    try {
-      if (editando != null) {
-        await repo.actualizarAnimal(animal);
-      } else {
-        await repo.agregarAnimal(animal);
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $e')),
-      );
-      return;
+  final repo = context.read<AnimalRepository>();
+
+  setState(() => _guardando = true);
+
+  try {
+    if (editando != null) {
+      await repo.actualizarAnimal(animal);
+    } else {
+      await repo.agregarAnimal(animal);
     }
-
+  } catch (e) {
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          editando != null ? 'Cambios guardados' : 'Animal publicado',
-        ),
+      const SnackBar(
+        content: Text('No se pudo guardar. Intenta nuevamente.'),
       ),
     );
-    Navigator.pop(context, animal);
+
+    return;
+  } finally {
+    if (mounted) {
+      setState(() => _guardando = false);
+    }
   }
+
+  if (!mounted) return;
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        editando != null ? 'Cambios guardados' : 'Animal publicado',
+      ),
+    ),
+  );
+
+  Navigator.pop(context, animal);
+}
 
   Widget _desplegable({
     required String label,
@@ -205,8 +220,16 @@ class _PublishScreenState extends State<PublishScreen> {
                 maxLines: 3,
               ),
               FilledButton(
-                onPressed: _enviar,
-                child: Text(esEdicion ? 'Guardar cambios' : 'Publicar'),
+                onPressed: _guardando ? null : _enviar,
+                child: _guardando
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(esEdicion ? 'Guardar cambios' : 'Publicar'),
               ),
             ],
           ),
