@@ -1,18 +1,13 @@
-import 'dart:typed_data';
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../core/widgets/content_width.dart';
 
 import 'package:provider/provider.dart';
 import 'package:pethome/core/widgets/custom_text_field.dart';
 import 'package:pethome/data/animal_repository.dart';
-import 'package:pethome/data/photo_storage_service.dart';
+import 'package:pethome/core/widgets/animal_image.dart';
 import 'package:pethome/models/animal.dart';
-
-import 'photo_picker_field.dart';
 
 class PublishScreen extends StatefulWidget {
   const PublishScreen({super.key});
@@ -27,6 +22,7 @@ class _PublishScreenState extends State<PublishScreen> {
   final _descripcion = TextEditingController();
   final _contacto = TextEditingController();
   final _requisitos = TextEditingController();
+  final _fotoUrl = TextEditingController();
 
   String? _especie, _edad, _tamano, _origen;
   Animal? _editando;
@@ -48,17 +44,11 @@ class _PublishScreenState extends State<PublishScreen> {
       _edad = arg.edad;
       _tamano = arg.tamano;
       _origen = arg.origen;
-      _fotoActual = arg.foto;
+      _fotoUrl.text = arg.photoUrl;
     }
   }
 
-  final _fotos = PhotoStorageService();
-  XFile? _foto;
-  String _fotoActual = ''; // foto guardada del animal que se edita
-  Uint8List? _vistaPrevia;
-  String? _errorFoto;
   bool _guardando = false;
-  double _progreso = 0;
 
   @override
   void dispose() {
@@ -66,6 +56,7 @@ class _PublishScreenState extends State<PublishScreen> {
     _descripcion.dispose();
     _contacto.dispose();
     _requisitos.dispose();
+    _fotoUrl.dispose();
     super.dispose();
   }
 
@@ -83,20 +74,20 @@ class _PublishScreenState extends State<PublishScreen> {
     return null;
   }
 
-  Future<void> _elegirFoto(ImageSource origen) async {
-    try {
-      final foto = await _fotos.seleccionarFoto(origen);
-      if (foto == null) return; // el usuario canceló
-      final bytes = await foto.readAsBytes();
-      if (!mounted) return;
-      setState(() {
-        _foto = foto;
-        _vistaPrevia = bytes;
-        _errorFoto = null;
-      });
-    } on PhotoStorageException catch (e) {
-      _avisar(e.mensaje);
+  bool _esUrlValida(String texto) {
+    final uri = Uri.tryParse(texto);
+    return uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.contains('.');
+  }
+
+  String? _validarUrl(String? v) {
+    final texto = v?.trim() ?? '';
+    if (texto.isEmpty) return 'Pega el enlace de una foto';
+    if (!_esUrlValida(texto)) {
+      return 'Escribe un enlace válido que empiece con http:// o https://';
     }
+    return null;
   }
 
   void _avisar(String mensaje) {
@@ -106,14 +97,10 @@ class _PublishScreenState extends State<PublishScreen> {
       ..showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
-  bool get _tieneFoto => _foto != null || _fotoActual.isNotEmpty;
-
-  /// Valida, sube la foto a Storage (si se eligió una nueva) y guarda la
-  /// publicación en Firestore. Sirve para publicar y para editar.
+  /// Valida y guarda la publicación en Firestore. Sirve para publicar y
+  /// para editar.
   Future<void> _enviar() async {
-    final formularioValido = _formKey.currentState!.validate();
-    setState(() => _errorFoto = _tieneFoto ? null : 'Agrega una foto');
-    if (!formularioValido || !_tieneFoto) return;
+    if (!_formKey.currentState!.validate()) return;
 
     final usuario = FirebaseAuth.instance.currentUser;
     if (usuario == null) {
@@ -123,49 +110,20 @@ class _PublishScreenState extends State<PublishScreen> {
 
     final repo = context.read<AnimalRepository>();
     final editando = _editando;
-    setState(() {
-      _guardando = true;
-      _progreso = 0;
-    });
+    setState(() => _guardando = true);
 
-    String? urlNueva;
     late final Animal animal;
     try {
-      if (_foto != null) {
-        urlNueva = await _fotos.subirFoto(
-          _foto!,
-          propietarioId: usuario.uid,
-          alProgresar: (p) {
-            if (mounted) setState(() => _progreso = p);
-          },
-        );
-      }
-      animal = _crearAnimal(urlNueva);
+      animal = _crearAnimal();
       if (editando != null) {
         await repo.actualizarAnimal(animal);
       } else {
         await repo.agregarAnimal(animal);
       }
-    } on PhotoStorageException catch (e) {
-      _avisar(e.mensaje);
-      if (mounted) setState(() => _guardando = false);
-      return;
     } catch (_) {
-      // La foto ya se subió pero la publicación no: se borra para no
-      // dejar archivos huérfanos en Storage.
-      if (urlNueva != null) {
-        await _fotos.eliminarFoto(urlNueva).catchError((_) {});
-      }
       _avisar('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
       if (mounted) setState(() => _guardando = false);
       return;
-    }
-
-    // Al cambiar la foto de una publicación, la anterior ya no se usa.
-    if (editando != null &&
-        urlNueva != null &&
-        editando.photoUrl.isNotEmpty) {
-      await _fotos.eliminarFoto(editando.photoUrl).catchError((_) {});
     }
 
     if (!mounted) return;
@@ -173,8 +131,7 @@ class _PublishScreenState extends State<PublishScreen> {
     Navigator.pop(context, animal);
   }
 
-  /// [urlNueva] es la foto recién subida; si es null se conserva la actual.
-  Animal _crearAnimal(String? urlNueva) {
+  Animal _crearAnimal() {
     final requisitos = _requisitos.text
         .split('\n')
         .map((r) => r.trim())
@@ -190,8 +147,8 @@ class _PublishScreenState extends State<PublishScreen> {
       tamano: _tamano!,
       origen: _origen!,
       descripcion: _descripcion.text.trim(),
-      imagen: urlNueva != null ? '' : (editando?.imagen ?? ''),
-      photoUrl: urlNueva ?? (editando?.photoUrl ?? ''),
+      imagen: '',
+      photoUrl: _fotoUrl.text.trim(),
       contacto: _contacto.text.trim(),
       requisitos: requisitos.isEmpty
           ? ['Compromiso de cuidado responsable']
@@ -240,17 +197,32 @@ class _PublishScreenState extends State<PublishScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                PhotoPickerField(
-                  vistaPrevia: _vistaPrevia,
-                  fotoActual: _fotoActual,
-                  error: _errorFoto,
-                  habilitado: !_guardando,
-                  alElegir: _elegirFoto,
-                  alQuitar: () => setState(() {
-                    _foto = null;
-                    _vistaPrevia = null;
-                    _fotoActual = '';
-                  }),
+                if (_esUrlValida(_fotoUrl.text.trim()))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: AnimalImage(
+                        ruta: _fotoUrl.text.trim(),
+                        height: 180,
+                        width: double.infinity,
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: TextFormField(
+                    controller: _fotoUrl,
+                    enabled: !_guardando,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(
+                      labelText: 'URL de la foto',
+                      hintText: 'https://...',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: _validarUrl,
+                    onChanged: (_) => setState(() {}),
+                  ),
                 ),
                 CustomTextField(
                   label: 'Nombre',
@@ -300,14 +272,10 @@ class _PublishScreenState extends State<PublishScreen> {
                   maxLines: 3,
                 ),
                 if (_guardando) ...[
-                  LinearProgressIndicator(
-                    value: _foto != null && _progreso < 1 ? _progreso : null,
-                  ),
+                  const LinearProgressIndicator(),
                   const SizedBox(height: 8),
-                  Text(
-                    _foto != null && _progreso < 1
-                        ? 'Subiendo foto… ${(_progreso * 100).round()} %'
-                        : 'Guardando publicación…',
+                  const Text(
+                    'Guardando publicación…',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
