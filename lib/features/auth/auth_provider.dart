@@ -15,8 +15,11 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> login(String email, String password) =>
       _run(() => _repo.login(email.trim(), password));
 
-  Future<bool> register(String email, String password) =>
-      _run(() => _repo.register(email.trim(), password));
+  Future<bool> register(
+    String email,
+    String password,
+    Map<String, dynamic> perfil,
+  ) => _run(() => _repo.register(email.trim(), password, perfil));
 
   Future<void> logout() => _repo.logout();
 

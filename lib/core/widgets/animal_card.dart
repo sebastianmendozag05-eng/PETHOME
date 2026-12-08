@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../features/favorites/favorites_provider.dart';
 import '../../models/animal.dart';
+import '../utils/texto.dart';
 import 'animal_image.dart';
 
 class AnimalCard extends StatelessWidget {
@@ -44,10 +45,13 @@ class AnimalCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 6),
-                    Text('${animal.especie} · ${animal.edad}'),
+                    Text('${animal.especie.capitalizada} · ${animal.edad.capitalizada}'),
                     Text('Tamaño: ${animal.tamano}'),
                     const SizedBox(height: 8),
-                    Chip(label: Text(animal.origen)),
+                    Chip(
+                      label: Text(animal.origen.capitalizada),
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ],
                 ),
               ),

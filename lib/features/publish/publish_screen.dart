@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/content_width.dart';
 
 import 'package:provider/provider.dart';
+import 'package:pethome/core/utils/texto.dart';
 import 'package:pethome/core/widgets/custom_text_field.dart';
 import 'package:pethome/data/animal_repository.dart';
 import 'package:pethome/core/widgets/animal_image.dart';
@@ -170,10 +171,9 @@ class _PublishScreenState extends State<PublishScreen> {
         initialValue: valorInicial,
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
         ),
         items: opciones
-            .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+            .map((o) => DropdownMenuItem(value: o, child: Text(o.capitalizada)))
             .toList(),
         onChanged: onChanged,
         validator: (v) => v == null ? 'Selecciona una opción' : null,
@@ -218,7 +218,6 @@ class _PublishScreenState extends State<PublishScreen> {
                     decoration: const InputDecoration(
                       labelText: 'URL de la foto',
                       hintText: 'https://...',
-                      border: OutlineInputBorder(),
                     ),
                     validator: _validarUrl,
                     onChanged: (_) => setState(() {}),

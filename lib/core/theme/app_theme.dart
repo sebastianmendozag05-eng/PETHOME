@@ -17,6 +17,13 @@ class AppSpacing {
   static const double xl = 32.0;
 }
 
+OutlineInputBorder _borde(Color color, {double ancho = 1}) {
+  return OutlineInputBorder(
+    borderRadius: BorderRadius.circular(12),
+    borderSide: BorderSide(color: color, width: ancho),
+  );
+}
+
 ThemeData buildPethomeTheme() {
   return ThemeData(
     useMaterial3: true,
@@ -29,6 +36,32 @@ ThemeData buildPethomeTheme() {
       backgroundColor: AppColors.primario,
       foregroundColor: Colors.white,
       elevation: 0,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: _borde(const Color(0xFFD9CBB8)),
+      enabledBorder: _borde(const Color(0xFFD9CBB8)),
+      focusedBorder: _borde(AppColors.primario, ancho: 2),
+      errorBorder: _borde(AppColors.acento),
+      focusedErrorBorder: _borde(AppColors.acento, ancho: 2),
+    ),
+    cardTheme: CardThemeData(
+      color: Colors.white,
+      elevation: 1,
+      shadowColor: Colors.black26,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    chipTheme: const ChipThemeData(
+      backgroundColor: AppColors.primarioClaro,
+      side: BorderSide.none,
+      shape: StadiumBorder(),
+      labelStyle: TextStyle(color: AppColors.textoPrincipal),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
     textTheme: const TextTheme(
       titleLarge: TextStyle(

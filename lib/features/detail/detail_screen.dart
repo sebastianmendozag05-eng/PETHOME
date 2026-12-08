@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/routes/app_routes.dart';
+import '../../core/utils/texto.dart';
 import '../../core/widgets/animal_image.dart';
 import '../../core/widgets/content_width.dart';
 import '../../data/animal_repository.dart';
@@ -222,10 +223,28 @@ class _DetailScreenState extends State<DetailScreen> {
                           .headlineMedium,
                     ),
                     const SizedBox(height: 12),
-                    Text('Especie: ${animal.especie}'),
-                    Text('Edad: ${animal.edad}'),
-                    Text('Tamaño: ${animal.tamano}'),
-                    Text('Origen: ${animal.origen}'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Chip(
+                          avatar: const Icon(Icons.pets, size: 18),
+                          label: Text(animal.especie.capitalizada),
+                        ),
+                        Chip(
+                          avatar: const Icon(Icons.cake_outlined, size: 18),
+                          label: Text(animal.edad.capitalizada),
+                        ),
+                        Chip(
+                          avatar: const Icon(Icons.straighten, size: 18),
+                          label: Text('Tamaño ${animal.tamano}'),
+                        ),
+                        Chip(
+                          avatar: const Icon(Icons.home_outlined, size: 18),
+                          label: Text(animal.origen.capitalizada),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 20),
                     const Text(
                       'Sobre esta mascota',
@@ -252,11 +271,13 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Text(
-                      'Contacto: ${animal.contacto}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium,
+                    Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: const Icon(Icons.contact_phone_outlined),
+                        title: const Text('Contacto'),
+                        subtitle: SelectableText(animal.contacto),
+                      ),
                     ),
                   ],
                 ),
@@ -264,4 +285,4 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
   }
-}
+}

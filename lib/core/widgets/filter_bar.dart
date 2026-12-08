@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../utils/texto.dart';
+
 class FilterBar extends StatelessWidget {
   final String busqueda;
   final ValueChanged<String> onBusqueda;
@@ -38,7 +40,6 @@ class FilterBar extends StatelessWidget {
           decoration: const InputDecoration(
             labelText: 'Buscar por nombre',
             prefixIcon: Icon(Icons.search),
-            border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 16),
@@ -57,7 +58,6 @@ class FilterBar extends StatelessWidget {
                     isExpanded: true,
                     decoration: InputDecoration(
                       labelText: etiquetas[entrada.key],
-                      border: const OutlineInputBorder(),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 12,
@@ -66,7 +66,7 @@ class FilterBar extends StatelessWidget {
                     items: entrada.value.map((opcion) {
                       return DropdownMenuItem(
                         value: opcion,
-                        child: Text(opcion),
+                        child: Text(opcion.capitalizada),
                       );
                     }).toList(),
                     onChanged: (valor) {
