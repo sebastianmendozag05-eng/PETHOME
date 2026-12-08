@@ -58,9 +58,13 @@ class _AuthScreenState extends State<AuthScreen> {
                     validator: (v) {
                       final t = v?.trim() ?? '';
                       if (t.isEmpty) return 'Escribe tu correo';
-                      if (!t.contains('@') || !t.contains('.')) {
-                        return 'Correo no válido';
+
+                      final formato = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+                      if (!formato.hasMatch(t)) {
+                        return 'Escribe un correo válido';
                       }
+
                       return null;
                     },
                   ),
@@ -103,4 +107,4 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
-}
+}
